@@ -1007,7 +1007,17 @@ function viewBilans() {
       <div><button class="btn primary" data-act="pdf">${ICONS.pdf}Générer le PDF – ${esc(r.name)}</button></div>
     </section>
 
-    <div class="chips">${typeChips}</div>
+    <section class="card stack">
+      <h2>${ICONS.grid} Exporter les notes (Excel)</h2>
+      <p class="muted small">Un tableau par classe : une colonne par évaluation (date et intitulé), la note de chaque élève,
+        le détail par compétence et les moyennes de la période. Évaluations prises en compte : celles du filtre ci-dessous.</p>
+      <div class="row gap-s wrap">
+        <div class="chips">${typeChips}</div>
+        <span class="spacer"></span>
+        <button class="btn primary" data-act="xlsx">${ICONS.grid}Exporter – ${esc(r.name)}</button>
+      </div>
+    </section>
+
     <div class="legend-row">${legendHTML()}</div>
     <section class="card">
       <div class="table-wrap"><table class="table matrix">
@@ -1056,6 +1066,11 @@ function viewBilans() {
     if (bt) {
       ui.bilanType = bt.dataset.btype;
       render();
+    }
+    if (e.target.closest('[data-act="xlsx"]')) {
+      if (!list.length) return alert('Aucune évaluation sur cette période pour ce filtre.');
+      await withBusy(() => import('./export.js').then((m) => m.exportNotes({ classId: cid, rangeId: rid, type: ui.bilanType })));
+      return;
     }
     if (e.target.closest('[data-act="pdf"]')) {
       const ids = $$('[data-pdfstudent]:checked').map((i) => i.dataset.pdfstudent);

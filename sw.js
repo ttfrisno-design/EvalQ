@@ -1,5 +1,5 @@
 // Service worker : fonctionnement hors connexion (cache de l'application).
-const VERSION = 'evalq-v6';
+const VERSION = 'evalq-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   './js/pfmp-form.js',
   './js/pfmp-views.js',
   './js/pfmp-pdf.js',
+  './js/export.js',
   './eleve.html',
   './vendor/chart.umd.min.js',
   './vendor/jspdf.umd.min.js',
