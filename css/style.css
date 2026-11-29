@@ -1643,3 +1643,10 @@ body.student-page {
 .sync-banner[hidden] {
   display: none;
 }
+
+/* Atelier câblage */
+.at-table{width:100%;border-collapse:collapse;font-size:13px}
+.at-table th,.at-table td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line, #ddd);vertical-align:middle}
+.at-table th{font-weight:600;font-size:12px}
+.at-table code{font-size:14px;letter-spacing:.08em;font-weight:700}
+#atelierCard .at-group{overflow-x:auto}
