@@ -1279,6 +1279,7 @@ function viewSettings() {
         <li><b>Ordinateur (Chrome / Edge)</b> : icône d’installation dans la barre d’adresse.</li>
       </ul>
       <p class="muted small">Une fois installée, l’application fonctionne hors connexion.</p>
+      <p class="small"><a href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a></p>
     </section>`;
 
   if (location.hash.includes('?sync')) $('#syncCard')?.scrollIntoView();

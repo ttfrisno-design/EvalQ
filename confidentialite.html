@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EvalQ – Règles de confidentialité</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body class="ready student-page">
+    <header class="topbar">
+      <a class="brand" href="./" style="text-decoration:none;color:inherit"><img src="icons/icon-192.png" alt="" width="28" height="28" /><span class="brand-name">EvalQ</span></a>
+    </header>
+    <main class="container">
+      <article class="card stack">
+        <h1>Règles de confidentialité d’EvalQ</h1>
+        <p class="muted small">Dernière mise à jour : 29 novembre 2026</p>
+
+        <h2>Objet</h2>
+        <p>EvalQ est une application web destinée aux enseignants pour évaluer les compétences de leurs élèves
+          (Bac Pro MELEC), suivre leur progression, gérer les périodes de formation en milieu professionnel (PFMP)
+          et éditer des bilans au format PDF.</p>
+
+        <h2>Données traitées</h2>
+        <ul>
+          <li>Élèves : nom, prénom, classe, notes et appréciations ; pour les PFMP, date de naissance et coordonnées
+            facultatives (téléphone, e-mail).</li>
+          <li>Entreprises d’accueil : raison sociale, adresse, coordonnées, nom du responsable et du tuteur, signature
+            du tuteur et photo du cachet.</li>
+          <li>Enseignant : nom, e-mail et signature, s’il les renseigne.</li>
+        </ul>
+
+        <h2>Où sont stockées les données</h2>
+        <ul>
+          <li>Sur l’appareil de l’enseignant, <b>chiffrées</b> (AES-256) avec un code à 6 chiffres qu’il est seul à connaître.</li>
+          <li>Si l’enseignant active la synchronisation, dans <b>son propre Google Drive</b>, sous forme de fichiers également chiffrés
+            avec ce code. Google ne peut pas en lire le contenu.</li>
+          <li>EvalQ ne possède <b>aucun serveur</b> : les données ne sont ni transmises à l’éditeur de l’application, ni vendues,
+            ni partagées avec des tiers, ni utilisées à des fins publicitaires.</li>
+        </ul>
+
+        <h2>Utilisation de votre compte Google</h2>
+        <p>EvalQ demande uniquement l’autorisation <code>drive.file</code> : elle ne peut voir et modifier <b>que les fichiers
+          qu’elle a elle-même créés</b> dans votre Google Drive (fichier <i>EvalQ-donnees.json</i> et dossier <i>EvalQ-images</i>).
+          Elle n’a accès à aucun autre fichier de votre Drive, ni à vos e-mails, ni à vos contacts. L’adresse e-mail du compte
+          connecté est affichée dans l’application uniquement pour vous indiquer quel compte est utilisé.
+          L’utilisation des informations reçues des API Google respecte les
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">règles relatives
+          aux données utilisateur des services d’API Google</a>, y compris les exigences d’utilisation limitée.</p>
+
+        <h2>Formulaire élève</h2>
+        <p>La page de saisie destinée aux élèves (informations PFMP) n’enregistre rien en ligne : les réponses restent sur le
+          téléphone de l’élève jusqu’à ce qu’il les envoie lui-même à son enseignant.</p>
+
+        <h2>Durée de conservation et suppression</h2>
+        <p>Les données sont conservées tant que l’enseignant les garde. Il peut à tout moment les effacer de l’appareil
+          (Réglages → Tout effacer), supprimer les fichiers EvalQ de son Google Drive, et retirer l’accès d’EvalQ à son compte
+          depuis <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</p>
+
+        <h2>Responsabilité et droits des personnes</h2>
+        <p>L’enseignant (ou son établissement) qui utilise EvalQ est responsable des données qu’il y saisit, conformément au
+          RGPD. Les élèves, leurs représentants légaux et les tuteurs peuvent exercer leurs droits d’accès, de rectification et
+          d’effacement auprès de l’enseignant ou de l’établissement concerné.</p>
+      </article>
+    </main>
+  </body>
+</html>

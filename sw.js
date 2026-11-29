@@ -25,6 +25,7 @@ const ASSETS = [
   './js/pfmp-pdf.js',
   './js/export.js',
   './eleve.html',
+  './confidentialite.html',
   './vendor/chart.umd.min.js',
   './vendor/jspdf.umd.min.js',
   './vendor/jspdf.plugin.autotable.min.js',
