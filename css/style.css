@@ -1801,3 +1801,46 @@ body.student-page {
   border-radius: 10px;
   padding: 8px 10px;
 }
+
+/* ---------- Rubriques d'évaluations ---------- */
+.rubrique {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rubrique > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--primary-2);
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.rubrique > summary::-webkit-details-marker {
+  display: none;
+}
+.rubrique > summary::after {
+  content: '▾';
+  color: var(--text-2);
+}
+.rubrique:not([open]) > summary::after {
+  content: '▸';
+}
+.rubrique[open] > summary {
+  margin-bottom: 10px;
+}
+.rub-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.9rem;
+  flex: none;
+}

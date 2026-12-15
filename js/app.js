@@ -53,6 +53,7 @@ import { atelierSectionHTML, wireAtelierSection } from './atelier.js';
 import { viewPfmpList, viewPfmpNew, viewPfmp, viewPfmpImport, etabSectionHTML, wireEtabSection } from './pfmp-views.js';
 import { pfmpById } from './pfmp.js';
 import { viewForms, viewFormNew, viewForm, formById } from './forms-views.js';
+import { RUBRIQUES, rubriqueOf, rubriqueById, guessRubrique } from './rubriques.js';
 import { esc, $, $$, dateFR, toast, pickFile, shareOrDownload, ICONS, typeBadge } from './util.js';
 import * as charts from './charts.js';
 import { parseStudentFile, applyImport } from './import.js';
@@ -204,13 +205,28 @@ function viewEvals() {
   const all = byType(evalsFor({ classId: cid }), ui.evalFilter).reverse();
   // Évaluations du même nom rassemblées ; chaque groupe est rangé dans la période de sa séance la plus récente.
   const sets = groupEvals(all).sort((a, b) => b.last.date.localeCompare(a.last.date));
+  ui.evalSort ||= 'rubrique';
+  const byRub = ui.evalSort === 'rubrique';
   const groups = new Map();
+  if (byRub) for (const r of RUBRIQUES) groups.set(r.id, []);
   for (const g of sets) {
-    const p = periodOf(g.last.date);
-    const k = p ? p.name : 'Hors période';
+    let k;
+    if (byRub) k = rubriqueOf(g.last);
+    else {
+      const p = periodOf(g.last.date);
+      k = p ? p.name : 'Hors période';
+    }
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(g);
   }
+  for (const [k, l] of groups) if (!l.length) groups.delete(k);
+  ui.closedRubs ||= new Set();
+  const sortChips = [
+    ['rubrique', 'Par rubrique'],
+    ['periode', 'Par période'],
+  ]
+    .map(([k, l]) => `<button class="chip ${ui.evalSort === k ? 'on' : ''}" data-sort="${k}">${l}</button>`)
+    .join('');
   const chips = [
     ['all', 'Toutes'],
     ['ecole', 'École'],
@@ -225,14 +241,18 @@ function viewEvals() {
       <a class="btn primary" href="#/eval/new">${ICONS.plus}Nouvelle évaluation</a>
     </div>
     ${students.length ? '' : emptyStudents()}
-    <div class="chips">${chips}</div>
+    <div class="row between wrap gap-s"><div class="chips">${chips}</div><div class="chips">${sortChips}</div></div>
     ${
       all.length
         ? [...groups]
-            .map(
-              ([name, list]) => `<h3 class="group-title">${esc(name)}</h3>
-          <div class="list">${list.map((g) => (g.evals.length > 1 ? evalGroupCard(g) : evalCard(g.evals[0]))).join('')}</div>`,
-            )
+            .map(([name, list]) => {
+              const cards = `<div class="list">${list.map((g) => (g.evals.length > 1 ? evalGroupCard(g) : evalCard(g.evals[0]))).join('')}</div>`;
+              if (!byRub) return `<h3 class="group-title">${esc(name)}</h3>${cards}`;
+              const r = rubriqueById(name);
+              return `<details class="rubrique" data-rub="${r.id}" ${ui.closedRubs.has(r.id) ? '' : 'open'}>
+                <summary><span class="rub-num">${esc(r.num || '•')}</span><span class="grow">${esc(r.label)}</span>
+                  <span class="muted small">${list.length} évaluation${list.length > 1 ? 's' : ''}</span></summary>${cards}</details>`;
+            })
             .join('')
         : `<div class="card empty"><p>Aucune évaluation${ui.evalFilter !== 'all' ? ' de ce type' : ''} pour cette classe.</p>
             <a class="btn primary" href="#/eval/new">${ICONS.plus}Créer une évaluation</a></div>`
@@ -242,6 +262,11 @@ function viewEvals() {
     const f = e.target.closest('[data-filter]');
     if (f) {
       ui.evalFilter = f.dataset.filter;
+      render();
+    }
+    const so = e.target.closest('[data-sort]');
+    if (so) {
+      ui.evalSort = so.dataset.sort;
       render();
     }
     if (e.target.closest('[data-act="import"]')) importStudents();
@@ -257,6 +282,9 @@ function viewEvals() {
     }
   };
   // Mémorise les groupes ouverts (retour à la liste après une saisie).
+  view.querySelectorAll('details[data-rub]').forEach((d) =>
+    d.addEventListener('toggle', () => (d.open ? ui.closedRubs.delete(d.dataset.rub) : ui.closedRubs.add(d.dataset.rub))),
+  );
   ui.openGroups ||= new Set();
   view.querySelectorAll('details[data-group]').forEach((d) =>
     d.addEventListener('toggle', () => (d.open ? ui.openGroups.add(d.dataset.group) : ui.openGroups.delete(d.dataset.group))),
@@ -381,6 +409,11 @@ function viewEvalForm(ev) {
         <h2>1. Informations</h2>
         <label class="field"><span>Intitulé</span>
           <input name="title" required placeholder="ex. TP câblage démarrage étoile-triangle" value="${esc(d.title)}"></label>
+        <label class="field"><span>Rubrique</span>
+          <select name="rubrique" class="select">
+            <option value="">Automatique (d’après l’intitulé)</option>
+            ${RUBRIQUES.map((r) => `<option value="${r.id}" ${d.rubrique === r.id ? 'selected' : ''}>${esc((r.num ? r.num + ' · ' : '') + r.label)}</option>`).join('')}
+          </select><span class="muted small" id="rubGuess"></span></label>
         <div class="grid2">
           <label class="field"><span>Date</span><input type="date" name="date" required value="${esc(d.date)}"></label>
           <div class="field"><span>Lieu de l’évaluation</span>
@@ -436,6 +469,8 @@ function viewEvalForm(ev) {
 
   const form = $('#evalForm');
   const updateCounts = () => {
+    const guess = rubriqueById(guessRubrique({ ...d, title: form.title.value }));
+    $('#rubGuess').textContent = form.rubrique.value ? '' : `Rubrique devinée : ${guess.num ? guess.num + ' · ' : ''}${guess.label}`;
     let total = 0;
     for (const c of comps) {
       const sel = $$(`[data-of="${CSS.escape(c.id)}"]:checked`).map((i) => i.dataset.crit);
@@ -451,6 +486,7 @@ function viewEvalForm(ev) {
     $('#periodInfo').textContent = p ? `Comptera dans : ${p.name}` : 'Attention : date hors des périodes définies.';
   };
   updateCounts();
+  view.oninput = (ev) => ev.target.name === 'title' && updateCounts();
 
   view.onclick = (e) => {
     const t = e.target.closest('[data-type]');
@@ -479,6 +515,8 @@ function viewEvalForm(ev) {
     d.title = form.title.value.trim();
     d.date = form.date.value;
     d.place = d.type === 'entreprise' ? form.place.value.trim() : '';
+    d.rubrique = form.rubrique.value || undefined;
+    if (!d.rubrique) delete d.rubrique;
     d.selection = {};
     for (const i of $$('[data-crit]:checked')) (d.selection[i.dataset.of] ||= []).push(i.dataset.crit);
     d.students = $$('[data-student]:checked').map((i) => i.dataset.student);
