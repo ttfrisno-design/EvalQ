@@ -1,5 +1,5 @@
 // Service worker : fonctionnement hors connexion (cache de l'application).
-const VERSION = 'evalq-v8';
+const VERSION = 'evalq-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/crypto.js',
   './js/lock.js',
   './js/sync.js',
+  './js/atelier.js',
   './js/config.js',
   './js/media.js',
   './js/sigpad.js',

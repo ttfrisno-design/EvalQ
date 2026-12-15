@@ -46,6 +46,7 @@ import {
 } from './store.js';
 import { openPin, createPin } from './lock.js';
 import * as sync from './sync.js';
+import { atelierSectionHTML, wireAtelierSection } from './atelier.js';
 import { viewPfmpList, viewPfmpNew, viewPfmp, viewPfmpImport, etabSectionHTML, wireEtabSection } from './pfmp-views.js';
 import { pfmpById } from './pfmp.js';
 import { viewForms, viewFormNew, viewForm, formById } from './forms-views.js';
@@ -1193,6 +1194,8 @@ function viewSettings() {
 
     ${syncSectionHTML()}
 
+    ${atelierSectionHTML()}
+
     ${etabSectionHTML()}
 
     <section class="card stack">
@@ -1291,6 +1294,7 @@ function viewSettings() {
   if (location.hash.includes('?sync')) $('#syncCard')?.scrollIntoView();
   if (location.hash.includes('?etab')) $('#etabCard')?.scrollIntoView();
   wireEtabSection(ctx);
+  wireAtelierSection();
   const findComp = (id) => state.competences.find((c) => c.id === id);
   view.onclick = async (e) => {
     const t = e.target;
