@@ -1,6 +1,6 @@
 // Liaison avec l'Atelier câblage : identifiants des élèves et import des notes.
 // Le serveur est un script Google (Apps Script) du Drive du professeur.
-import { state, save, uid, todayISO, studentsOf, studentById, classById, sortedCompetences, evalById } from './store.js';
+import { state, save, uid, todayISO, studentsOf, studentById, classById, sortedCompetences, evalById, normTitle } from './store.js';
 import { esc, $, $$, toast } from './util.js';
 
 const CFG_KEY = 'evalq.atelier';
@@ -147,6 +147,8 @@ function notesHTML() {
   for (const [g, list] of Object.entries(groups)) {
     const [exoId, classId] = g.split('|');
     const evs = state.evaluations.filter((e) => e.classId === classId && e.source !== 'pfmp').sort((a, b) => b.date.localeCompare(a.date));
+    // Évaluation existante du même nom : les notes y sont ajoutées (une seule ligne par exercice).
+    const same = evs.find((e) => e.type === 'ecole' && normTitle(e.title) === normTitle('Atelier câblage – ' + list[0].exercice));
     const unknown = list.filter((n) => !studentById(n.evalqId)).length;
     h += `<div class="card stack at-group" data-g="${esc(g)}">
       <h3 style="margin:0">${esc(list[0].exercice)} · ${esc(classById(classId)?.name || classId)} <span class="muted small">(${list.length} note${list.length > 1 ? 's' : ''})</span></h3>
@@ -163,7 +165,7 @@ function notesHTML() {
       <div class="row gap-s wrap">
         <label class="field grow"><span>Évaluation</span><select data-f="eval">
           <option value="__new">Nouvelle évaluation « Atelier câblage – ${esc(list[0].exercice)} »</option>
-          ${evs.map((e) => `<option value="${esc(e.id)}">${esc(e.title)} (${esc(e.date)})</option>`).join('')}
+          ${evs.map((e) => `<option value="${esc(e.id)}" ${e === same ? 'selected' : ''}>${esc(e.title)} (${esc(e.date)})${e === same ? ' – même exercice' : ''}</option>`).join('')}
         </select></label>
         <label class="field grow"><span>Critère noté</span><select data-f="crit">${critOptions(defCrit)}</select></label>
       </div>

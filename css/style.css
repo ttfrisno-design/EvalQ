@@ -1795,3 +1795,9 @@ body.student-page {
   box-shadow: none;
   padding: 10px 12px;
 }
+
+.merge-row {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 8px 10px;
+}

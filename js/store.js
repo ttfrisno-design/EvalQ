@@ -437,6 +437,44 @@ export function groupScore(g, sid, scoreFn = evalScore) {
   return mean(g.evals.filter((e) => e.students.includes(sid) && !e.absent?.[sid]).map((e) => scoreFn(e, sid)));
 }
 
+/**
+ * Fusionne plusieurs séances d'une même évaluation en une seule (la plus ancienne est conservée).
+ * Pour chaque élève et chaque critère, la note la plus récente l'emporte ; un élève n'est
+ * « absent » que s'il n'a aucune note. Les autres séances sont supprimées.
+ */
+export function mergeEvals(evals) {
+  const list = [...evals].filter((e) => e.source !== 'pfmp').sort((a, b) => a.date.localeCompare(b.date));
+  if (list.length < 2) return list[0] || null;
+  const [keep, ...rest] = list;
+  keep.title = keep.title.replace(/\s+/g, ' ').trim();
+  for (const e of rest) {
+    for (const [c, ids] of Object.entries(e.selection)) {
+      const sel = (keep.selection[c] ||= []);
+      for (const id of ids) if (!sel.includes(id)) sel.push(id);
+    }
+    for (const sid of e.students) if (!keep.students.includes(sid)) keep.students.push(sid);
+    for (const [sid, notes] of Object.entries(e.notes || {})) {
+      if (Object.keys(notes).length) keep.notes[sid] = { ...(keep.notes[sid] || {}), ...notes };
+    }
+    for (const [sid, txt] of Object.entries(e.comments || {})) {
+      if (txt) (keep.comments ||= {})[sid] = [keep.comments[sid], txt].filter(Boolean).join(' / ');
+    }
+    for (const [sid, c] of Object.entries(e.companies || {})) if (c) (keep.companies ||= {})[sid] = c;
+  }
+  // Absent seulement si absent partout et sans aucune note.
+  const absent = {};
+  for (const sid of keep.students) {
+    const hasNote = Object.keys(keep.notes[sid] || {}).length > 0;
+    const absentEverywhere = list.filter((e) => e.students.includes(sid)).every((e) => e.absent?.[sid]);
+    if (!hasNote && absentEverywhere) absent[sid] = true;
+  }
+  keep.absent = absent;
+  const drop = new Set(rest.map((e) => e.id));
+  state.evaluations = state.evaluations.filter((e) => !drop.has(e.id));
+  save();
+  return keep;
+}
+
 export function evalsFor({ classId, start, end, type = 'all', sid } = {}) {
   return state.evaluations
     .filter(

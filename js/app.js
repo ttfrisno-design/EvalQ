@@ -33,6 +33,7 @@ import {
   requestPersistence,
   groupEvals,
   groupScore,
+  mergeEvals,
   techCompetences,
   behaviorComp,
   behaviorAverage,
@@ -244,6 +245,16 @@ function viewEvals() {
       render();
     }
     if (e.target.closest('[data-act="import"]')) importStudents();
+    const m = e.target.closest('[data-merge]');
+    if (m) {
+      const g = sets.find((x) => x.key === m.dataset.merge);
+      if (!g) return;
+      const n = g.evals.length;
+      if (!confirm(`Réunir les ${n} séances « ${g.title} » en une seule évaluation ?\n\nChaque élève garde sa note (la plus récente s’il a été noté plusieurs fois). Les séances en double sont supprimées.`)) return;
+      const kept = mergeEvals(g.evals);
+      toast(`${n} séances réunies dans « ${kept.title} »`);
+      render();
+    }
   };
   // Mémorise les groupes ouverts (retour à la liste après une saisie).
   ui.openGroups ||= new Set();
@@ -275,7 +286,14 @@ function evalGroupCard(g) {
       </div>
       <div class="eval-side">${pill(avg, 'big')}<div class="muted small">${pct}% saisi</div></div>
     </summary>
-    <div class="list group-sessions">${[...g.evals].reverse().map(evalCard).join('')}</div>
+    <div class="list group-sessions">
+      ${
+        g.evals.some((e) => e.source === 'pfmp')
+          ? ''
+          : `<div class="row gap-s wrap merge-row"><span class="muted small grow">Plusieurs séances du même nom : vous pouvez les réunir en une seule évaluation (chaque élève garde sa note).</span>
+        <button type="button" class="btn small" data-merge="${esc(g.key)}">Fusionner en une seule évaluation</button></div>`
+      }
+      ${[...g.evals].reverse().map(evalCard).join('')}</div>
   </details>`;
 }
 
