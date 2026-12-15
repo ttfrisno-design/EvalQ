@@ -2,7 +2,16 @@
 import { state, save, uid, studentById, studentsOf, fullName, classById, todayISO } from './store.js';
 import { esc, $, $$, dateFR, toast, shareOrDownload, ICONS } from './util.js';
 import { etab } from './pfmp.js';
-import { INCIDENT, FORM_KINDS, DEFAULT_RETENUE_MOTIFS, DEFAULT_RETENUE_TRAVAUX, composeChoices } from './forms-ref.js';
+import {
+  INCIDENT,
+  FORM_KINDS,
+  DEFAULT_RETENUE_MOTIFS,
+  DEFAULT_RETENUE_TRAVAUX,
+  composeChoices,
+  ATELIER_ACTIVITES,
+  ATELIER_WORKS,
+  atelierWork,
+} from './forms-ref.js';
 import { putMedia, getMedia, resizeImage } from './media.js';
 import { openSignaturePad } from './sigpad.js';
 import { sendMail, mailMode } from './mail.js';
@@ -25,8 +34,24 @@ function composeRetenue(d) {
   d.work = composeChoices(d.works, d.workOther);
 }
 
+/** Catalogue des activités de l'Atelier câblage, par groupe (repliable). */
+function atelierPicker(selected) {
+  return `<div class="atelier-groups">${ATELIER_ACTIVITES.map((g) => {
+    const n = g.items.filter((i) => selected.includes(atelierWork(g, i))).length;
+    return `<details class="atelier-group" ${n ? 'open' : ''}>
+      <summary><span class="grow">${esc(g.label)}</span><span class="muted small">${n ? `${n} choisie(s) · ` : ''}${g.items.length} activités</span></summary>
+      <div class="choice-list">${g.items
+        .map((i) => {
+          const v = atelierWork(g, i);
+          return `<label class="check choice"><input type="checkbox" data-choice="works" value="${esc(v)}" ${selected.includes(v) ? 'checked' : ''}>
+            <span>${esc(i)}</span></label>`;
+        })
+        .join('')}</div></details>`;
+  }).join('')}</div>`;
+}
+
 function choiceList(name, options, selected) {
-  const extra = (selected || []).filter((x) => !options.includes(x));
+  const extra = (selected || []).filter((x) => !options.includes(x) && !ATELIER_WORKS.has(x));
   return `<div class="choice-list">${[...options, ...extra]
     .map(
       (o) => `<label class="check choice"><input type="checkbox" data-choice="${name}" value="${esc(o)}" ${(selected || []).includes(o) ? 'checked' : ''}>
@@ -279,6 +304,9 @@ export function viewForm(ctx, f) {
       </section>
       <section class="card stack">
         <h2>Travail à faire</h2>
+        <h3>Activités de l’Atelier câblage</h3>
+        ${atelierPicker(d.works)}
+        <h3>Autres travaux</h3>
         ${choiceList('works', retenueTravaux(), d.works)}
         ${area('workOther', 'Autre travail / précisions', d.workOther, 3, 'ex. schéma n° 4 de l’Atelier câblage, pages 12 à 14 du dossier…')}
         <p class="muted small">Listes modifiables dans Réglages → Établissement et PFMP.</p>
