@@ -71,6 +71,8 @@ export function defaultEtab() {
     cpeEmail: '',
     directionEmail: '',
     secretariatEmail: '',
+    retenueMotifs: null,
+    retenueTravaux: null,
   };
 }
 

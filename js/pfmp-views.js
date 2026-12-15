@@ -23,6 +23,8 @@ import { putMedia, getMedia, resizeImage } from './media.js';
 import { openSignaturePad } from './sigpad.js';
 import { openPin } from './lock.js';
 import { mailMode, setMailMode } from './mail.js';
+import { retenueMotifs, retenueTravaux } from './forms-views.js';
+import { DEFAULT_RETENUE_MOTIFS, DEFAULT_RETENUE_TRAVAUX } from './forms-ref.js';
 
 const appBase = () => location.href.split('#')[0].replace(/index\.html$/, '');
 const pill = (v) => `<span class="pill lv-${levelOf(v)?.key || 'none'}">${fmt(v)}</span>`;
@@ -593,6 +595,13 @@ export function etabSectionHTML() {
       ${f('directionEmail', 'E-mail de la direction (rapports)', 'email')}
       ${f('secretariatEmail', 'E-mail du secrétariat de direction (absences)', 'email')}
     </div>
+    <div class="grid2">
+      <label class="field"><span>Motifs de retenue proposés (un par ligne)</span>
+        <textarea rows="8" data-etablist="retenueMotifs">${esc(retenueMotifs().join('\n'))}</textarea></label>
+      <label class="field"><span>Travaux à faire proposés (un par ligne)</span>
+        <textarea rows="8" data-etablist="retenueTravaux">${esc(retenueTravaux().join('\n'))}</textarea></label>
+    </div>
+    <div><button type="button" class="btn small ghost" data-resetlists>Rétablir les listes par défaut</button></div>
     <label class="field"><span>Envoi des formulaires et des fiches</span>
       <select class="select" data-mailmode>
         <option value="gmail" ${mailMode() === 'gmail' ? 'selected' : ''}>Automatique par Gmail (compte Google connecté)</option>
@@ -614,12 +623,28 @@ export function wireEtabSection(ctx) {
     }
   };
   card.oninput = (ev) => {
+    const lk = ev.target.dataset.etablist;
+    if (lk) {
+      const lines = ev.target.value.split('\n').map((l) => l.trim()).filter(Boolean);
+      etab()[lk] = lines.length ? lines : null;
+      save();
+      return;
+    }
     const k = ev.target.dataset.etab;
     if (!k) return;
     etab()[k] = ev.target.value.trim();
     save();
   };
   card.onclick = async (ev) => {
+    if (ev.target.closest('[data-resetlists]')) {
+      if (!confirm('Rétablir les listes de motifs et de travaux par défaut ?')) return;
+      etab().retenueMotifs = null;
+      etab().retenueTravaux = null;
+      save();
+      $('[data-etablist="retenueMotifs"]').value = DEFAULT_RETENUE_MOTIFS.join('\n');
+      $('[data-etablist="retenueTravaux"]').value = DEFAULT_RETENUE_TRAVAUX.join('\n');
+      return toast('Listes rétablies');
+    }
     if (!ev.target.closest('[data-etabsig]')) return;
     const url = await openSignaturePad('Ma signature', etab().teacherName || '');
     if (!url) return;

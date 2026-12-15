@@ -2,12 +2,38 @@
 import { state, save, uid, studentById, studentsOf, fullName, classById, todayISO } from './store.js';
 import { esc, $, $$, dateFR, toast, shareOrDownload, ICONS } from './util.js';
 import { etab } from './pfmp.js';
-import { INCIDENT, FORM_KINDS } from './forms-ref.js';
+import { INCIDENT, FORM_KINDS, DEFAULT_RETENUE_MOTIFS, DEFAULT_RETENUE_TRAVAUX, composeChoices } from './forms-ref.js';
 import { putMedia, getMedia, resizeImage } from './media.js';
 import { openSignaturePad } from './sigpad.js';
 import { sendMail, mailMode } from './mail.js';
 
 const formById = (id) => state.forms.find((f) => f.id === id);
+
+export const retenueMotifs = () => etab().retenueMotifs || DEFAULT_RETENUE_MOTIFS;
+export const retenueTravaux = () => etab().retenueTravaux || DEFAULT_RETENUE_TRAVAUX;
+
+/** Recalcule les textes « motif » et « travail » (utilisés par le PDF et l'e-mail). */
+function composeRetenue(d) {
+  if (!Array.isArray(d.motifs)) {
+    // Fiches créées avant les listes : le texte saisi devient « autre ».
+    d.motifs = [];
+    d.motifOther = d.motifOther ?? d.motif ?? '';
+    d.works = [];
+    d.workOther = d.workOther ?? d.work ?? '';
+  }
+  d.motif = composeChoices(d.motifs, d.motifOther);
+  d.work = composeChoices(d.works, d.workOther);
+}
+
+function choiceList(name, options, selected) {
+  const extra = (selected || []).filter((x) => !options.includes(x));
+  return `<div class="choice-list">${[...options, ...extra]
+    .map(
+      (o) => `<label class="check choice"><input type="checkbox" data-choice="${name}" value="${esc(o)}" ${(selected || []).includes(o) ? 'checked' : ''}>
+        <span>${esc(o)}</span></label>`,
+    )
+    .join('')}</div>`;
+}
 
 function newForm(kind, preset = {}) {
   const e = etab();
@@ -43,6 +69,10 @@ function newForm(kind, preset = {}) {
       teacherName: [e.teacherNom, e.teacherPrenom].filter(Boolean).join(' ') || e.teacherName || '',
       discipline: e.teacherDiscipline || '',
       hours: 1,
+      motifs: [],
+      motifOther: '',
+      works: [],
+      workOther: '',
       motif: '',
       work: '',
     },
@@ -230,6 +260,7 @@ export function viewForm(ctx, f) {
   }
 
   if (f.kind === 'retenue') {
+    composeRetenue(d);
     body = `
       ${studentPicker(f)}
       <section class="card stack">
@@ -240,8 +271,17 @@ export function viewForm(ctx, f) {
           ${inp('teacherName', 'Retenue donnée par M/Mme', d.teacherName)}
           ${inp('discipline', 'Professeur de', d.discipline)}
         </div>
-        ${area('motif', 'Motif de la retenue', d.motif, 5)}
-        ${area('work', 'Travail à faire', d.work, 5)}
+      </section>
+      <section class="card stack">
+        <h2>Motif de la retenue</h2>
+        ${choiceList('motifs', retenueMotifs(), d.motifs)}
+        ${area('motifOther', 'Autre motif / précisions', d.motifOther, 3, 'Écrivez vous-même le motif ou des précisions…')}
+      </section>
+      <section class="card stack">
+        <h2>Travail à faire</h2>
+        ${choiceList('works', retenueTravaux(), d.works)}
+        ${area('workOther', 'Autre travail / précisions', d.workOther, 3, 'ex. schéma n° 4 de l’Atelier câblage, pages 12 à 14 du dossier…')}
+        <p class="muted small">Listes modifiables dans Réglages → Établissement et PFMP.</p>
         <p class="muted small">Le cadre « Mis en retenue le … de … à … » est laissé vierge pour la vie scolaire.
           Une page par élève dans le PDF.</p>
       </section>`;
@@ -324,6 +364,7 @@ export function viewForm(ctx, f) {
     const t = ev.target;
     if (t.dataset.k) {
       d[t.dataset.k] = t.value;
+      if (f.kind === 'retenue') composeRetenue(d);
       persist();
     }
     if (t.dataset.rk) {
@@ -334,6 +375,12 @@ export function viewForm(ctx, f) {
 
   ctx.view.onchange = async (ev) => {
     const t = ev.target;
+    if (t.dataset.choice) {
+      const k = t.dataset.choice;
+      d[k] = t.checked ? [...d[k].filter((x) => x !== t.value), t.value] : d[k].filter((x) => x !== t.value);
+      composeRetenue(d);
+      persist();
+    }
     if (t.dataset.list) {
       const l = d[t.dataset.list];
       if (t.checked && !l.includes(t.value)) l.push(t.value);
@@ -436,7 +483,11 @@ export function viewForm(ctx, f) {
       return rerender();
     }
     if (act === 'toRetenue') {
-      const r = newForm('retenue', { date: d.date, studentIds: [...d.studentIds], motif: d.description });
+      const motifs = retenueMotifs().filter((m) =>
+        (d.natures || []).some((n) => ({ refus: /refus/i, insolence: /insolence/i, oublis: /oubli/i, perturbation: /perturbateur/i, degradation: /dégradation/i }[n] || /^$/).test(m)),
+      );
+      const r = newForm('retenue', { date: d.date, studentIds: [...d.studentIds], motifs, motifOther: d.description });
+      composeRetenue(r.data);
       r.classId = f.classId;
       save();
       return ctx.go('#/form/' + r.id);
@@ -501,7 +552,8 @@ function validate(f) {
   }
   if (f.kind === 'retenue') {
     if (!d.studentIds.length) return 'Choisissez au moins un élève.';
-    if (!d.motif.trim()) return 'Indiquez le motif de la retenue.';
+    composeRetenue(d);
+    if (!d.motif.trim()) return 'Choisissez ou écrivez le motif de la retenue.';
   }
   if (f.kind === 'absence') {
     if (!d.startDate) return 'Indiquez la date de l’absence.';

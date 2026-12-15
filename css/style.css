@@ -1722,3 +1722,20 @@ body.student-page {
 .at-table th{font-weight:600;font-size:12px}
 .at-table code{font-size:14px;letter-spacing:.08em;font-weight:700}
 #atelierCard .at-group{overflow-x:auto}
+
+.choice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+}
+.check.choice {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  align-items: center;
+  background: var(--surface);
+}
+.check.choice:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-2);
+}
