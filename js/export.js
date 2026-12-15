@@ -16,17 +16,33 @@ import {
   classCompAverage,
   mean,
   isNum,
+  groupEvals,
+  groupScore,
 } from './store.js';
 import { shareOrDownload } from './util.js';
 
 const dateFR = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR') : '');
 const round = (v) => (isNum(v) ? Math.round(v * 100) / 100 : '');
 const evalLabel = (e) => `${dateFR(e.date)} – ${e.title}${e.type === 'entreprise' ? ' [Entreprise]' : ''}`;
+/** Intitulé d'un groupe de séances : dates puis titre. */
+const groupLabel = (g) => {
+  const ds = g.evals.map((e) => e.date);
+  const when = ds.length === 1 ? dateFR(ds[0]) : `${ds.length} séances (${ds.map((d) => dateFR(d).slice(0, 5)).join(', ')}/${ds[0].slice(0, 4)})`;
+  return `${when} – ${g.title}${g.type === 'entreprise' ? ' [Entreprise]' : ''}`;
+};
 const compsOf = (e) =>
   Object.keys(e.selection)
     .filter((c) => e.selection[c]?.length)
     .sort((a, b) => (parseInt(a.slice(1)) || 999) - (parseInt(b.slice(1)) || 999));
 const compName = (id) => (compById(id)?.behavior ? 'Comportement' : id);
+
+/** Cellule d'un groupe : moyenne des séances où l'élève a été noté, « Abs. » s'il n'a été qu'absent. */
+function groupCell(g, sid, fn) {
+  const mine = g.evals.filter((e) => e.students.includes(sid));
+  if (!mine.length) return '';
+  if (mine.every((e) => e.absent?.[sid])) return 'Abs.';
+  return round(groupScore(g, sid, fn));
+}
 
 /** Cellule de note : nombre, « Abs. » ou vide si l'élève n'est pas concerné. */
 function cell(e, sid, value) {
@@ -50,41 +66,44 @@ export async function exportNotes({ classId, rangeId, type = 'all' }) {
   const cls = classById(classId);
   const students = studentsOf(classId);
   const evals = evalsFor({ classId, start: r.start, end: r.end, type });
+  // Évaluations du même nom (même classe, même lieu) rassemblées dans une seule colonne.
+  const groups = groupEvals(evals).sort((a, b) => a.evals[0].date.localeCompare(b.evals[0].date));
+  const compsOfGroup = (g) => [...new Set(g.evals.flatMap(compsOf))].sort((a, b) => (parseInt(a.slice(1)) || 999) - (parseInt(b.slice(1)) || 999));
   const comps = techCompetences();
   const beh = behaviorComp();
   const typeLabel = { all: 'école + entreprise', ecole: 'école', entreprise: 'entreprise' }[type];
   const wb = XLSX.utils.book_new();
 
   // 1. Une colonne par évaluation (note /10 = moyenne des compétences évaluées)
-  const head1 = ['Élève', ...evals.map(evalLabel), 'Moyenne compétences', ...(beh ? ['Comportement'] : [])];
-  const head2 = ['Compétences évaluées', ...evals.map((e) => compsOf(e).map(compName).join(', ')), '', ...(beh ? [''] : [])];
+  const head1 = ['Élève', ...groups.map(groupLabel), 'Moyenne compétences', ...(beh ? ['Comportement'] : [])];
+  const head2 = ['Compétences évaluées', ...groups.map((g) => compsOfGroup(g).map(compName).join(', ')), '', ...(beh ? [''] : [])];
   const body = students.map((s) => [
     `${s.nom} ${s.prenom}`,
-    ...evals.map((e) => cell(e, s.id, evalScore(e, s.id))),
+    ...groups.map((g) => groupCell(g, s.id, evalScore)),
     round(globalAverage(s.id, evals)),
     ...(beh ? [round(behaviorAverage(s.id, evals))] : []),
   ]);
   const avgRow = [
     'Moyenne de la classe',
-    ...evals.map((e) => round(mean(e.students.map((sid) => (e.absent?.[sid] ? null : evalScore(e, sid)))))),
+    ...groups.map((g) => round(mean([...new Set(g.evals.flatMap((e) => e.students))].map((sid) => groupScore(g, sid))))),
     round(mean(students.map((s) => globalAverage(s.id, evals)))),
     ...(beh ? [round(classCompAverage(classId, beh.id, evals))] : []),
   ];
   XLSX.utils.book_append_sheet(
     wb,
-    sheet([head1, head2, ...body, [], avgRow], [28, ...evals.map(() => 22), 14, ...(beh ? [14] : [])]),
+    sheet([head1, head2, ...body, [], avgRow], [28, ...groups.map(() => 24), 14, ...(beh ? [14] : [])]),
     'Notes par évaluation',
   );
 
   // 2. Détail : une colonne par compétence de chaque évaluation
-  const pairs = evals.flatMap((e) => compsOf(e).map((c) => [e, c]));
+  const pairs = groups.flatMap((g) => compsOfGroup(g).map((c) => [g, c]));
   XLSX.utils.book_append_sheet(
     wb,
     sheet(
       [
-        ['Élève', ...pairs.map(([e]) => evalLabel(e))],
+        ['Élève', ...pairs.map(([g]) => groupLabel(g))],
         ['Compétence', ...pairs.map(([, c]) => `${compName(c)}${compById(c) ? ' – ' + compById(c).label : ''}`)],
-        ...students.map((s) => [`${s.nom} ${s.prenom}`, ...pairs.map(([e, c]) => cell(e, s.id, compScore(e, s.id, c)))]),
+        ...students.map((s) => [`${s.nom} ${s.prenom}`, ...pairs.map(([g, c]) => groupCell(g, s.id, (e, sid) => compScore(e, sid, c)))]),
       ],
       [28, ...pairs.map(() => 18)],
     ),
@@ -124,7 +143,7 @@ export async function exportNotes({ classId, rangeId, type = 'all' }) {
         [`Classe ${cls?.name ?? classId} – ${r.name} (du ${dateFR(r.start)} au ${dateFR(r.end)}) – évaluations ${typeLabel}`],
         ['Notes sur 10 ; note d’une compétence = moyenne des critères évalués ; note d’une évaluation = moyenne des compétences évaluées.'],
         [],
-        ['Date', 'Intitulé', 'Lieu', 'Compétences', 'Nombre de critères', 'Élèves'],
+        ['Date', 'Intitulé', 'Lieu', 'Compétences', 'Nombre de critères', 'Élèves', 'Séance'],
         ...evals.map((e) => [
           dateFR(e.date),
           e.title,
@@ -132,9 +151,13 @@ export async function exportNotes({ classId, rangeId, type = 'all' }) {
           compsOf(e).map(compName).join(', '),
           Object.values(e.selection).reduce((n, l) => n + l.length, 0),
           e.students.length,
+          (() => {
+            const g = groups.find((x) => x.evals.includes(e));
+            return g.evals.length > 1 ? `${g.evals.indexOf(e) + 1} / ${g.evals.length}` : '';
+          })(),
         ]),
       ],
-      [12, 40, 22, 30, 18, 8],
+      [12, 40, 22, 30, 18, 8, 8],
     ),
     'Évaluations',
   );

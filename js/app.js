@@ -31,6 +31,8 @@ import {
   LEVELS,
   fmt,
   requestPersistence,
+  groupEvals,
+  groupScore,
   techCompetences,
   behaviorComp,
   behaviorAverage,
@@ -199,12 +201,14 @@ function viewEvals() {
   const cid = state.currentClass;
   const students = studentsOf(cid);
   const all = byType(evalsFor({ classId: cid }), ui.evalFilter).reverse();
+  // Évaluations du même nom rassemblées ; chaque groupe est rangé dans la période de sa séance la plus récente.
+  const sets = groupEvals(all).sort((a, b) => b.last.date.localeCompare(a.last.date));
   const groups = new Map();
-  for (const e of all) {
-    const p = periodOf(e.date);
+  for (const g of sets) {
+    const p = periodOf(g.last.date);
     const k = p ? p.name : 'Hors période';
     if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(e);
+    groups.get(k).push(g);
   }
   const chips = [
     ['all', 'Toutes'],
@@ -226,7 +230,7 @@ function viewEvals() {
         ? [...groups]
             .map(
               ([name, list]) => `<h3 class="group-title">${esc(name)}</h3>
-          <div class="list">${list.map(evalCard).join('')}</div>`,
+          <div class="list">${list.map((g) => (g.evals.length > 1 ? evalGroupCard(g) : evalCard(g.evals[0]))).join('')}</div>`,
             )
             .join('')
         : `<div class="card empty"><p>Aucune évaluation${ui.evalFilter !== 'all' ? ' de ce type' : ''} pour cette classe.</p>
@@ -241,6 +245,38 @@ function viewEvals() {
     }
     if (e.target.closest('[data-act="import"]')) importStudents();
   };
+  // Mémorise les groupes ouverts (retour à la liste après une saisie).
+  ui.openGroups ||= new Set();
+  view.querySelectorAll('details[data-group]').forEach((d) =>
+    d.addEventListener('toggle', () => (d.open ? ui.openGroups.add(d.dataset.group) : ui.openGroups.delete(d.dataset.group))),
+  );
+}
+
+/** Carte regroupant les séances d'une même évaluation (même intitulé). */
+function evalGroupCard(g) {
+  const sids = [...new Set(g.evals.flatMap((e) => e.students))];
+  const avg = mean(sids.map((sid) => groupScore(g, sid)));
+  const total = g.evals.reduce((n, e) => n + evalCompletion(e) * e.students.length, 0);
+  const pct = Math.round((total / Math.max(1, g.evals.reduce((n, e) => n + e.students.length, 0))) * 100);
+  const comps = [...new Set(g.evals.flatMap((e) => Object.keys(e.selection).filter((c) => e.selection[c].length)))].sort(
+    (a, b) => (parseInt(a.slice(1)) || 999) - (parseInt(b.slice(1)) || 999),
+  );
+  const dates = g.evals.map((e) => dateFR(e.date, { day: '2-digit', month: '2-digit' })).join(', ');
+  const open = ui.openGroups?.has(g.key);
+  return `<details class="card eval-group type-${g.type}" data-group="${esc(g.key)}" ${open ? 'open' : ''}>
+    <summary class="eval-card-like">
+      <div class="eval-main">
+        <div class="eval-title">${esc(g.title)} <span class="tag">${g.evals.length} séances</span></div>
+        <div class="muted small">${esc(dates)} ${new Date(g.last.date).getFullYear()} · ${sids.length} élève(s)</div>
+        <div class="row gap-s wrap">${typeBadge(g.type, g.last.place)}${comps
+          .map((c) => (compById(c)?.behavior ? `<span class="tag behavior">${ICONS.behavior}Comportement</span>` : `<span class="tag">${esc(c)}</span>`))
+          .join('')}</div>
+        <div class="progress"><span style="width:${pct}%"></span></div>
+      </div>
+      <div class="eval-side">${pill(avg, 'big')}<div class="muted small">${pct}% saisi</div></div>
+    </summary>
+    <div class="list group-sessions">${[...g.evals].reverse().map(evalCard).join('')}</div>
+  </details>`;
 }
 
 function evalCard(e) {

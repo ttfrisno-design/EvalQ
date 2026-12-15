@@ -401,6 +401,42 @@ export function evalTechScore(ev, sid) {
   );
 }
 
+/** Intitulé normalisé (majuscules, accents et espaces ignorés). */
+export const normTitle = (t) =>
+  String(t || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Évaluations « du même nom » : même classe, même lieu (école / entreprise), même intitulé. */
+export const evalKey = (e) => `${e.classId}|${e.type}|${normTitle(e.title)}`;
+
+/**
+ * Regroupe une liste d'évaluations par intitulé.
+ * Renvoie [{ key, title, type, evals (du plus ancien au plus récent), last }] triés comme la liste d'entrée.
+ */
+export function groupEvals(list) {
+  const map = new Map();
+  for (const e of list) {
+    const k = evalKey(e);
+    if (!map.has(k)) map.set(k, { key: k, title: e.title, type: e.type, evals: [] });
+    map.get(k).evals.push(e);
+  }
+  for (const g of map.values()) {
+    g.evals.sort((a, b) => a.date.localeCompare(b.date));
+    g.last = g.evals.at(-1);
+    g.title = g.evals[0].title.replace(/\s+/g, ' ').trim();
+  }
+  return [...map.values()];
+}
+
+/** Note d'un élève pour un groupe de séances (moyenne des séances où il a été noté). */
+export function groupScore(g, sid, scoreFn = evalScore) {
+  return mean(g.evals.filter((e) => e.students.includes(sid) && !e.absent?.[sid]).map((e) => scoreFn(e, sid)));
+}
+
 export function evalsFor({ classId, start, end, type = 'all', sid } = {}) {
   return state.evaluations
     .filter(
