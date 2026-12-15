@@ -48,6 +48,7 @@ import { openPin, createPin } from './lock.js';
 import * as sync from './sync.js';
 import { viewPfmpList, viewPfmpNew, viewPfmp, viewPfmpImport, etabSectionHTML, wireEtabSection } from './pfmp-views.js';
 import { pfmpById } from './pfmp.js';
+import { viewForms, viewFormNew, viewForm, formById } from './forms-views.js';
 import { esc, $, $$, dateFR, toast, pickFile, shareOrDownload, ICONS, typeBadge } from './util.js';
 import * as charts from './charts.js';
 import { parseStudentFile, applyImport } from './import.js';
@@ -87,6 +88,9 @@ const routes = [
   [/^#\/eleve\/([\w-]+)$/, (m) => viewStudent(studentById(m[1]))],
   [/^#\/bilans$/, () => viewBilans()],
   [/^#\/reglages$/, () => viewSettings()],
+  [/^#\/forms$/, () => viewForms(ctx)],
+  [/^#\/form\/new\/(\w+)$/, (m) => viewFormNew(ctx, m[1])],
+  [/^#\/form\/([\w-]+)$/, (m) => viewForm(ctx, formById(m[1]))],
   [/^#\/pfmp$/, () => viewPfmpList(ctx)],
   [/^#\/pfmp\/new$/, () => viewPfmpNew(ctx)],
   [/^#\/pfmp-import\/([\w-]+)$/, (m) => viewPfmpImport(ctx, m[1])],
@@ -105,7 +109,9 @@ function render() {
         ? 'reglages'
         : hash.startsWith('#/pfmp')
           ? 'pfmp'
-          : 'evals';
+          : hash.startsWith('#/form')
+            ? 'forms'
+            : 'evals';
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
   renderClassSwitch();
   for (const [re, fn] of routes) {

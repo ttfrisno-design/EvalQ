@@ -16,6 +16,7 @@ export const COLLECTIONS = [
   'pfmps',
   'companies',
   'prefs',
+  'forms',
 ];
 /** Champs propres à chaque appareil, jamais écrasés par la synchronisation. */
 const LOCAL_FIELDS = ['currentClass', 'lastBackup'];
@@ -61,6 +62,15 @@ export function defaultEtab() {
     teacherEmail: '',
     pfmpEmail: '',
     teacherSignature: null,
+    schoolPhone: '02-35-95-12-66',
+    teacherNom: '',
+    teacherPrenom: '',
+    teacherDiscipline: '',
+    teacherGrade: '',
+    vieScolaireEmail: '',
+    cpeEmail: '',
+    directionEmail: '',
+    secretariatEmail: '',
   };
 }
 
@@ -78,6 +88,7 @@ function defaultState() {
     semesters: defaultSemesters(),
     evaluations: [],
     pfmps: [],
+    forms: [],
     companies: [],
     prefs: [defaultEtab()],
     meta: { stamps: {}, deleted: {} },
@@ -90,6 +101,8 @@ function migrate(s) {
   const d = defaultState();
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   if (!s.prefs.some((p) => p.id === 'etab')) s.prefs.push(defaultEtab());
+  const etabPrefs = s.prefs.find((p) => p.id === 'etab');
+  for (const [k, v] of Object.entries(defaultEtab())) if (etabPrefs[k] === undefined) etabPrefs[k] = v;
   s.meta.stamps ||= {};
   s.meta.deleted ||= {};
   // Ajout du « Comportement face au travail » (sauf s'il a été supprimé volontairement).

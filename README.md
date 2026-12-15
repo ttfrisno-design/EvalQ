@@ -47,6 +47,12 @@ Elle fonctionne **hors connexion** une fois installée. Aucune donnée n’est e
      professeur est enregistrée une fois dans Réglages.
   5. Le PDF (fiche + attestation) est envoyé au service des PFMP (pièce jointe via le partage du téléphone / de la
      tablette, ou téléchargement + e-mail préparé sur ordinateur).
+- **Formulaires vie scolaire** (onglet Formulaires), reprenant les formulaires du lycée, avec PDF et envoi par e-mail :
+  rapport d’incident / d’exclusion (→ direction, CPE, professeur principal…), demande de retenue pour un ou plusieurs
+  élèves de la classe (→ vie scolaire, une page par élève), demande d’autorisation d’absence avec justificatif joint
+  (→ secrétariat de direction). Envoi automatique par Gmail (autorisation « envoyer des e-mails » ; activer la
+  **Gmail API** dans le projet Google Cloud), ou par l’application de messagerie de l’appareil. Adresses à renseigner
+  dans Réglages → Établissement et PFMP.
 - **Sauvegarde / restauration** manuelle (fichier `.json`).
 
 ## Mise en ligne (GitHub Pages)

@@ -1643,3 +1643,76 @@ body.student-page {
 .sync-banner[hidden] {
   display: none;
 }
+
+/* ---------- Formulaires ---------- */
+
+.form-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.form-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 6px solid var(--primary);
+}
+.form-tile b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 5px solid #d97706;
+}
+.form-row.sent {
+  border-left-color: #16a34a;
+}
+.badge-sent {
+  background: #dcfce7;
+  color: #166534;
+}
+.badge-draft {
+  background: #fef3c7;
+  color: #92400e;
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 12px;
+}
+.recovery {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.recovery-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 6px;
+}
+.warn-card {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 600;
+}
+.sent-card {
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
+}
+.tabbar a span {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .tabbar a {
+    font-size: 0.62rem;
+  }
+  .tabbar a svg {
+    width: 22px;
+    height: 22px;
+  }
+}

@@ -22,6 +22,7 @@ import {
 import { putMedia, getMedia, resizeImage } from './media.js';
 import { openSignaturePad } from './sigpad.js';
 import { openPin } from './lock.js';
+import { mailMode, setMailMode } from './mail.js';
 
 const appBase = () => location.href.split('#')[0].replace(/index\.html$/, '');
 const pill = (v) => `<span class="pill lv-${levelOf(v)?.key || 'none'}">${fmt(v)}</span>`;
@@ -579,7 +580,24 @@ export function etabSectionHTML() {
       ${f('teacherName', 'Votre nom (professeur)')}
       ${f('teacherEmail', 'Votre e-mail (réponses des élèves)', 'email')}
       ${f('pfmpEmail', 'E-mail du service des PFMP', 'email')}
+      ${f('schoolPhone', 'Téléphone de l’établissement', 'tel')}
     </div>
+    <h3>Formulaires (retenue, rapport, absence)</h3>
+    <div class="grid2">
+      ${f('teacherNom', 'Votre nom')}
+      ${f('teacherPrenom', 'Votre prénom')}
+      ${f('teacherDiscipline', 'Professeur de (discipline)', 'text', 'ex. électrotechnique')}
+      ${f('teacherGrade', 'Grade – discipline', 'text', 'ex. PLP Génie électrique')}
+      ${f('vieScolaireEmail', 'E-mail de la vie scolaire (retenues)', 'email')}
+      ${f('cpeEmail', 'E-mail du CPE (rapports)', 'email')}
+      ${f('directionEmail', 'E-mail de la direction (rapports)', 'email')}
+      ${f('secretariatEmail', 'E-mail du secrétariat de direction (absences)', 'email')}
+    </div>
+    <label class="field"><span>Envoi des formulaires et des fiches</span>
+      <select class="select" data-mailmode>
+        <option value="gmail" ${mailMode() === 'gmail' ? 'selected' : ''}>Automatique par Gmail (compte Google connecté)</option>
+        <option value="manual" ${mailMode() === 'manual' ? 'selected' : ''}>Avec mon application de messagerie</option>
+      </select></label>
     <div class="sig-tile"><h3>Ma signature (réutilisée sur les fiches PFMP)</h3><div class="sig-img">${imgTag(e.teacherSignature, 'Ma signature')}</div>
       <div class="row gap-s"><button class="btn small" data-etabsig="1">${e.teacherSignature ? 'Refaire ma signature' : 'Enregistrer ma signature'}</button></div></div>
   </section>`;
@@ -589,6 +607,12 @@ export function wireEtabSection(ctx) {
   const card = $('#etabCard');
   if (!card) return;
   fillImages(card);
+  card.onchange = (ev) => {
+    if (ev.target.matches('[data-mailmode]')) {
+      setMailMode(ev.target.value);
+      toast('Mode d’envoi enregistré pour cet appareil');
+    }
+  };
   card.oninput = (ev) => {
     const k = ev.target.dataset.etab;
     if (!k) return;
