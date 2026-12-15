@@ -45,7 +45,9 @@ import {
   changeCode,
   wipeDevice,
   flush,
+  persistNow as persistNowSafe,
   onSave,
+  lastSavedAt,
 } from './store.js';
 import { openPin, createPin } from './lock.js';
 import * as sync from './sync.js';
@@ -586,6 +588,32 @@ function viewSaisie(ev) {
   );
 }
 
+/** Bouton « Enregistrer » + état du dernier enregistrement. */
+function saveControls() {
+  return `<span class="save-state small muted" data-savestate>${savedLabel()}</span>
+    <button type="button" class="btn save-btn" data-save>${ICONS.check || '✓'} Enregistrer</button>`;
+}
+const savedLabel = () =>
+  lastSavedAt ? `Enregistré à ${lastSavedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : '';
+
+async function saveNow(btn) {
+  btn?.setAttribute('disabled', '');
+  try {
+    await flush();
+    await persistNowSafe();
+    toast(sync.isEnabled() ? 'Évaluation enregistrée – envoi vers Google Drive…' : 'Évaluation enregistrée');
+    if (sync.isEnabled()) {
+      await sync.sync();
+      const st = sync.getStatus();
+      if (st.status === 'ok') toast('Évaluation enregistrée et synchronisée');
+      else if (st.status === 'error') toast('Enregistrée sur l’appareil (Drive : ' + st.error + ')', 4000);
+      else if (st.status === 'reconnect') toast('Enregistrée sur l’appareil – reconnectez Google Drive pour l’envoyer', 4000);
+    }
+  } finally {
+    btn?.removeAttribute('disabled');
+  }
+}
+
 function studentState(ev, sid) {
   if (ev.absent?.[sid]) return 'absent';
   const n = ev.notes[sid] || {};
@@ -654,6 +682,7 @@ function saisieEleve(root, ev, students, comps) {
       <div class="actions sticky-actions">
         <button class="btn" data-nav="-1" ${idx === 0 ? 'disabled' : ''}>${ICONS.back}Précédent</button>
         <span class="spacer"></span>
+        ${saveControls()}
         <button class="btn primary" data-nav="1" ${idx === students.length - 1 ? 'disabled' : ''}>Suivant${ICONS.next}</button>
       </div>`;
     $('#strip .stu.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -770,6 +799,7 @@ function saisieGrid(root, ev, students, comps) {
         })
         .join('')}</tbody>
     </table></div>
+    <div class="actions sticky-actions"><span class="spacer"></span>${saveControls()}</div>
     <details class="card legend-crit"><summary>Légende des critères</summary>
       ${cols
         .map(
@@ -1754,6 +1784,16 @@ async function syncButton() {
   }
 }
 
+// Met à jour l'indication « Enregistré à … » sur l'écran affiché.
+onSave((kind) => {
+  if (kind !== 'persisted') return;
+  document.querySelectorAll('[data-savestate]').forEach((el) => (el.textContent = savedLabel()));
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-save]');
+  if (b) saveNow(b);
+});
+
 function setupSync() {
   sync.configure({
     askCode: (check) =>
@@ -1782,7 +1822,7 @@ function setupSync() {
     },
   });
   sync.onStatus(renderSyncBadge);
-  onSave(() => scheduleSync());
+  onSave((kind) => kind !== 'persisted' && scheduleSync());
   window.addEventListener('online', () => sync.sync());
   setInterval(() => document.visibilityState === 'visible' && sync.sync(), 120000);
   if (sync.clientId() && navigator.onLine) sync.loadGIS().catch(() => {});

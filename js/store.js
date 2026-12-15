@@ -237,6 +237,8 @@ export function persistNow() {
     const blob = await encryptJSON(k, snapshot);
     try {
       localStorage.setItem(SECURE_KEY, JSON.stringify({ v: 1, salt: s, iter: it, ...blob, updatedAt: Date.now() }));
+      lastSavedAt = new Date();
+      saveListeners.forEach((fn) => fn('persisted'));
     } catch (e) {
       alert('Impossible d’enregistrer les données : ' + e.message);
     }
@@ -345,9 +347,28 @@ export function adoptRemote(remote) {
 
 /** Applique un état fusionné (sans le considérer comme une modification locale). */
 export function applyMerged(next) {
-  initState(next);
+  next = migrate(next);
+  if (dataSig(next) === dataSig(state)) return persistNow();
+  // Mise à jour SUR PLACE : les écrans ouverts (saisie, fiche PFMP, formulaire) gardent des références
+  // valides vers les objets modifiés ; sans cela, les saisies suivantes seraient perdues.
+  for (const c of COLLECTIONS) {
+    const old = new Map(state[c].map((e) => [e.id, e]));
+    state[c] = next[c].map((n) => {
+      const o = old.get(n.id);
+      if (!o) return n;
+      for (const k of Object.keys(o)) if (!(k in n)) delete o[k];
+      return Object.assign(o, n);
+    });
+  }
+  for (const k of Object.keys(next)) {
+    if (!COLLECTIONS.includes(k) && !LOCAL_FIELDS.includes(k)) state[k] = next[k];
+  }
+  resetSnap();
   return persistNow();
 }
+
+/** Heure du dernier enregistrement sur l'appareil. */
+export let lastSavedAt = null;
 
 // ---------- Accès ----------
 

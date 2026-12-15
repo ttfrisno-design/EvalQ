@@ -1844,3 +1844,12 @@ body.student-page {
   font-size: 0.9rem;
   flex: none;
 }
+
+.save-btn {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+.save-state {
+  white-space: nowrap;
+}
