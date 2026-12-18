@@ -201,7 +201,7 @@ export async function bilanPDF({ classId, rangeId, studentIds, detail = true, ch
     doc.setFontSize(9);
     doc.text(
       clean(
-        `Toutes les évaluations jusqu'au ${dateFR(r.end)}, pondérées selon le barème (points sur ${TOTAL_POINTS} : ` +
+        `Évaluations retenues pour le bac jusqu'au ${dateFR(r.end)}, pondérées selon le barème (points sur ${TOTAL_POINTS} : ` +
           EPREUVES.map((e) => `${e.id} = ${epreuvePoints(e.id)}`).join(', ') +
           '). Seules les compétences déjà évaluées comptent ; « % » = part du barème évaluée.',
       ),

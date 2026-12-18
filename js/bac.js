@@ -30,7 +30,11 @@ export const epreuvePoints = (id) => BAC.filter((r) => r.epreuve === id).reduce(
  * Notes d'un élève : pour chaque épreuve et au total, note /20 sur les compétences déjà évaluées,
  * points obtenus et part du barème couverte.
  */
+/** Une évaluation compte pour le bac sauf si elle a été décochée (« bacExclude »). */
+export const countsForBac = (e) => !e.bacExclude;
+
 export function bacScores(sid, evals) {
+  evals = evals.filter(countsForBac);
   const avg = Object.fromEntries(BAC.map((r) => [r.comp, compAverage(sid, r.comp, evals)]));
   const calc = (rows) => {
     const done = rows.filter((r) => isNum(avg[r.comp]));
@@ -63,7 +67,7 @@ const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOSt
 
 /** Évolution semaine par semaine (notes calculées avec toutes les évaluations faites jusqu'au dimanche). */
 export function weeklySeries({ classId, sid, until = null }) {
-  const all = evalsFor({ classId, sid });
+  const all = evalsFor({ classId, sid }).filter(countsForBac);
   const sids = sid ? [sid] : studentsOf(classId).map((s) => s.id);
   const series = { labels: [], E2: [], E31: [], E32: [], total: [] };
   let started = false;

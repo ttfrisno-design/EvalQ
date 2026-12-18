@@ -1873,3 +1873,30 @@ body.student-page {
 .tiny {
   font-size: 0.72rem;
 }
+
+.bac-picker {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.bac-picker > summary {
+  cursor: pointer;
+}
+.bac-rub {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+.bac-rub-head {
+  font-size: 0.95rem;
+}
+.bac-item {
+  padding: 6px 0 6px 28px;
+  align-items: center;
+  border-bottom: 1px dashed var(--line);
+}
+.small-num {
+  width: 22px;
+  height: 22px;
+  font-size: 0.75rem;
+  display: inline-flex;
+}

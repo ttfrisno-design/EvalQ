@@ -56,7 +56,7 @@ import { viewPfmpList, viewPfmpNew, viewPfmp, viewPfmpImport, etabSectionHTML, w
 import { pfmpById } from './pfmp.js';
 import { viewForms, viewFormNew, viewForm, formById } from './forms-views.js';
 import { RUBRIQUES, rubriqueOf, rubriqueById, guessRubrique } from './rubriques.js';
-import { BAC, EPREUVES, bacScores, weeklySeries, epreuvePoints, TOTAL_POINTS } from './bac.js';
+import { BAC, EPREUVES, bacScores, weeklySeries, epreuvePoints, TOTAL_POINTS, countsForBac } from './bac.js';
 import { esc, $, $$, dateFR, toast, pickFile, shareOrDownload, ICONS, typeBadge } from './util.js';
 import * as charts from './charts.js';
 import { parseStudentFile, applyImport } from './import.js';
@@ -427,6 +427,8 @@ function viewEvalForm(ev) {
         </div>
         <label class="field ${d.type === 'entreprise' ? '' : 'hidden'}" id="placeField"><span>PFMP / entreprise (facultatif – l’entreprise de chaque élève se saisit ensuite)</span>
           <input name="place" placeholder="ex. PFMP 1" value="${esc(d.place)}"></label>
+        <label class="check"><input type="checkbox" name="bac" ${d.bacExclude ? '' : 'checked'}>
+          <span>Compter cette évaluation dans les notes au bac</span></label>
         <p class="muted small" id="periodInfo"></p>
       </section>
 
@@ -518,6 +520,8 @@ function viewEvalForm(ev) {
     d.title = form.title.value.trim();
     d.date = form.date.value;
     d.place = d.type === 'entreprise' ? form.place.value.trim() : '';
+    if (form.bac.checked) delete d.bacExclude;
+    else d.bacExclude = true;
     d.rubrique = form.rubrique.value || undefined;
     if (!d.rubrique) delete d.rubrique;
     d.selection = {};
@@ -906,6 +910,53 @@ function viewStudents() {
 const pill20 = (v, extra = '') =>
   `<span class="pill lv-${levelOf(isNum(v) ? v / 2 : null)?.key || 'none'} ${extra}">${isNum(v) ? fmt(v) : '–'}</span>`;
 
+/** Compétences du bac couvertes par une évaluation → épreuves concernées. */
+const bacEpreuvesOf = (evs) => {
+  const comps = new Set(evs.flatMap((e) => Object.keys(e.selection).filter((c) => e.selection[c]?.length)));
+  return EPREUVES.filter((ep) => BAC.some((r) => r.epreuve === ep.id && comps.has(r.comp))).map((ep) => ep.id);
+};
+
+/** Choix des évaluations prises en compte pour les notes au bac (par rubrique, séances du même nom regroupées). */
+function bacPickerHTML(cid) {
+  const all = evalsFor({ classId: cid });
+  const sets = groupEvals(all).sort((a, b) => a.evals[0].date.localeCompare(b.evals[0].date));
+  const byRub = new Map(RUBRIQUES.map((r) => [r.id, []]));
+  for (const g of sets) byRub.get(rubriqueOf(g.last))?.push(g);
+  const nOn = all.filter(countsForBac).length;
+  const state3 = (evs) => {
+    const on = evs.filter(countsForBac).length;
+    return on === evs.length ? 'checked' : on === 0 ? '' : 'data-mixed';
+  };
+  return `<details class="bac-picker" ${ui.bacPickerOpen ? 'open' : ''}>
+    <summary><b>Évaluations prises en compte</b> <span class="muted small">${nOn} / ${all.length} – toucher pour choisir</span></summary>
+    <div class="row gap-s wrap" style="margin:8px 0">
+      <button type="button" class="btn small" data-bacall="1">Tout cocher</button>
+      <button type="button" class="btn small" data-bacall="0">Tout décocher</button>
+    </div>
+    ${[...byRub]
+      .filter(([, l]) => l.length)
+      .map(([rid, list]) => {
+        const r = rubriqueById(rid);
+        const evs = list.flatMap((g) => g.evals);
+        return `<div class="bac-rub">
+          <label class="check bac-rub-head"><input type="checkbox" data-bacrub="${rid}" ${state3(evs)}>
+            <span><span class="rub-num small-num">${esc(r.num || '•')}</span> <b>${esc(r.label)}</b></span></label>
+          ${list
+            .map((g) => {
+              const eps = bacEpreuvesOf(g.evals);
+              const dates = g.evals.map((e) => dateFR(e.date, { day: '2-digit', month: '2-digit' })).join(', ');
+              return `<label class="check bac-item"><input type="checkbox" data-bacgroup="${esc(g.key)}" ${state3(g.evals)}>
+                <span class="grow">${esc(g.title)} <span class="muted small">· ${esc(dates)}${g.evals.length > 1 ? ` (${g.evals.length} séances)` : ''}</span>
+                  ${g.type === 'entreprise' ? `<span class="badge badge-entreprise">${ICONS.entreprise}Entreprise</span>` : ''}</span>
+                <span class="small">${eps.length ? eps.map((x) => `<span class="tag">${x}</span>`).join(' ') : '<span class="muted">hors bac</span>'}</span></label>`;
+            })
+            .join('')}
+        </div>`;
+      })
+      .join('')}
+  </details>`;
+}
+
 /** Bloc « Notes au bac » : tuiles par épreuve + note globale. */
 function bacTilesHTML(sc) {
   const tile = (title, x, sub) => `<div class="tile bac-tile"><span class="muted small">${title}</span>${pill20(x.note, 'xl')}
@@ -1197,7 +1248,8 @@ function viewBilans() {
 
     <section class="card stack">
       <h2>Notes au bac (estimation) · ${esc(classById(cid)?.name)}</h2>
-      <p class="muted small">Toutes les évaluations à ce jour, pondérées selon le barème (points sur 240). « % » = part du barème déjà évaluée.</p>
+      <p class="muted small">Évaluations cochées ci-dessous, pondérées selon le barème (points sur 240). « % » = part du barème déjà évaluée.</p>
+      ${bacPickerHTML(cid)}
       <div class="table-wrap"><table class="table matrix bac-table">
         <thead><tr><th class="sticky-col">Élève</th>${EPREUVES.map((e) => `<th style="color:${e.color}">${e.id}<br><span class="muted tiny">${epreuvePoints(e.id)} pts</span></th>`).join('')}
           <th>Note globale<br><span class="muted tiny">/20</span></th><th>%</th></tr></thead>
@@ -1233,6 +1285,33 @@ function viewBilans() {
 
   drawClassEvolution(cid);
   charts.mount($('#bacClassChart'), charts.bacEvolutionConfig(weeklySeries({ classId: cid }), EPREUVES));
+  view.querySelectorAll('input[data-mixed]').forEach((i) => (i.indeterminate = true));
+  const picker = view.querySelector('.bac-picker');
+  picker?.addEventListener('toggle', () => (ui.bacPickerOpen = picker.open));
+  picker?.addEventListener('change', (e) => {
+    const t = e.target;
+    const classEvals = evalsFor({ classId: cid });
+    let targets = [];
+    if (t.dataset.bacgroup) targets = groupEvals(classEvals).find((g) => g.key === t.dataset.bacgroup)?.evals || [];
+    if (t.dataset.bacrub) targets = classEvals.filter((ev) => rubriqueOf(ev) === t.dataset.bacrub);
+    if (!targets.length) return;
+    for (const ev of targets) {
+      if (t.checked) delete ev.bacExclude;
+      else ev.bacExclude = true;
+    }
+    save();
+    render();
+  });
+  picker?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bacall]');
+    if (!b) return;
+    for (const ev of evalsFor({ classId: cid })) {
+      if (b.dataset.bacall === '1') delete ev.bacExclude;
+      else ev.bacExclude = true;
+    }
+    save();
+    render();
+  });
 
   view.onchange = (e) => {
     if (e.target.id === 'rangeSel') {
