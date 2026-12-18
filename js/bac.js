@@ -45,11 +45,12 @@ export function bacScores(sid, evals) {
 }
 
 /** Lundis de chaque semaine, de la rentrée à aujourd'hui (ou à la fin de l'année). */
-export function weeks() {
+export function weeks(until = null) {
   const y = yearRange();
   const start = new Date((y.start || todayISO()) + 'T12:00:00');
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // lundi
-  const end = new Date(Math.min(Date.now(), new Date((y.end || todayISO()) + 'T12:00:00').getTime()));
+  const limit = until ? new Date(until + 'T12:00:00').getTime() : Date.now();
+  const end = new Date(Math.min(limit, new Date((y.end || todayISO()) + 'T12:00:00').getTime()));
   const out = [];
   for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 7)) {
     const sunday = new Date(d);
@@ -61,13 +62,13 @@ export function weeks() {
 const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 /** Évolution semaine par semaine (notes calculées avec toutes les évaluations faites jusqu'au dimanche). */
-export function weeklySeries({ classId, sid }) {
+export function weeklySeries({ classId, sid, until = null }) {
   const all = evalsFor({ classId, sid });
   const sids = sid ? [sid] : studentsOf(classId).map((s) => s.id);
   const series = { labels: [], E2: [], E31: [], E32: [], total: [] };
   let started = false;
-  for (const w of weeks()) {
-    const evs = all.filter((e) => e.date <= w.sunday);
+  for (const w of weeks(until)) {
+    const evs = all.filter((e) => e.date <= w.sunday && (!until || e.date <= until));
     const sc = sids.map((x) => bacScores(x, evs));
     const val = (k) => mean(sc.map((s) => s[k].note));
     const t = val('total');

@@ -19,7 +19,8 @@ import {
   fullName,
   LEVELS,
 } from './store.js';
-import { compBarsConfig, renderToImage } from './charts.js';
+import { compBarsConfig, renderToImage, bacEvolutionConfig } from './charts.js';
+import { EPREUVES, bacScores, weeklySeries, epreuvePoints, TOTAL_POINTS } from './bac.js';
 import { shareOrDownload } from './util.js';
 
 // Les polices standard de jsPDF ne gèrent que le Latin-1 : on normalise.
@@ -193,6 +194,61 @@ export async function bilanPDF({ classId, rangeId, studentIds, detail = true, ch
       doc.setFont('helvetica', 'normal');
       doc.addImage(img, 'PNG', 10, y + 4, 233, imgH);
     }
+
+    // ---------- Notes au bac de la classe ----------
+    doc.addPage('a4', 'landscape');
+    header(doc, `Notes au bac (estimation) - Classe ${cls?.name ?? classId}`, `au ${dateFR(r.end)}`);
+    doc.setFontSize(9);
+    doc.text(
+      clean(
+        `Toutes les évaluations jusqu'au ${dateFR(r.end)}, pondérées selon le barème (points sur ${TOTAL_POINTS} : ` +
+          EPREUVES.map((e) => `${e.id} = ${epreuvePoints(e.id)}`).join(', ') +
+          '). Seules les compétences déjà évaluées comptent ; « % » = part du barème évaluée.',
+      ),
+      10,
+      22,
+    );
+    const upTo = evalsUntil({ classId }, r.end);
+    const bacRows = students.map((st) => ({ st, sc: bacScores(st.id, upTo) }));
+    const avg = (k) => mean2(bacRows.map((x) => x.sc[k].note));
+    const bacBody = [
+      ...bacRows.map(({ st, sc }) => [fullName(st), ...EPREUVES.map((e) => n20(sc[e.id].note)), n20(sc.total.note), `${Math.round(sc.total.coverage * 100)} %`]),
+      ['Moyenne de la classe', ...EPREUVES.map((e) => n20(avg(e.id))), n20(avg('total')), ''],
+    ];
+    doc.autoTable({
+      startY: 26,
+      head: [['Élève', ...EPREUVES.map((e) => `${e.id} /20 (${epreuvePoints(e.id)} pts)`), 'Note globale /20', '% évalué'].map(clean)],
+      body: bacBody.map((row) => row.map(clean)),
+      theme: 'grid',
+      styles: { fontSize: 8.5, halign: 'center', cellPadding: 1.5 },
+      headStyles: { fillColor: [30, 41, 59] },
+      columnStyles: { 0: { halign: 'left', cellWidth: 60 } },
+      didParseCell(d) {
+        if (d.section === 'head') {
+          const e = EPREUVES[d.column.index - 1];
+          if (e) d.cell.styles.fillColor = BAC_RGB[e.id];
+          return;
+        }
+        if (d.column.index === 0 || d.column.index > EPREUVES.length + 1) return;
+        const v = parseFloat(String(d.cell.raw).replace(',', '.'));
+        colorCell20(d, isNaN(v) ? null : v);
+        if (d.column.index === EPREUVES.length + 1 || d.row.index === bacBody.length - 1) d.cell.styles.fontStyle = 'bold';
+      },
+    });
+    if (charts) {
+      let yb = doc.lastAutoTable.finalY + 6;
+      const H = doc.internal.pageSize.getHeight();
+      if (yb + 80 > H - 10) {
+        doc.addPage('a4', 'landscape');
+        header(doc, `Notes au bac (estimation) - Classe ${cls?.name ?? classId}`, `au ${dateFR(r.end)}`);
+        yb = 22;
+      }
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.text(clean('Évolution de la classe, semaine par semaine (moyenne des élèves)'), 10, yb + 2);
+      doc.setFont('helvetica', 'normal');
+      doc.addImage(bacChartImage(weeklySeries({ classId, until: r.end })), 'PNG', 10, yb + 4, 233, 80);
+    }
   }
 
   // ---------- Fiches élèves ----------
@@ -214,6 +270,27 @@ export async function bilanPDF({ classId, rangeId, studentIds, detail = true, ch
   const blob = doc.output('blob');
   await shareOrDownload(blob, `${name.replace(/[^\w\-]+/g, '_')}.pdf`, 'application/pdf');
 }
+
+
+// ---------- Notes au bac ----------
+
+const BAC_RGB = { E2: [37, 99, 235], E31: [234, 88, 12], E32: [124, 58, 237] };
+const n20 = (v) => (isNum(v) ? v.toFixed(1).replace('.', ',') : '-');
+function colorCell20(data, v) {
+  const l = levelOf(isNum(v) ? v / 2 : null);
+  if (l) data.cell.styles.fillColor = LEVEL_RGB[l.key];
+}
+
+/** Image de la courbe hebdomadaire des notes au bac. */
+function bacChartImage(series, w = 1100, h = 380) {
+  const cfg = bacEvolutionConfig(series, EPREUVES);
+  cfg.options.animation = false;
+  cfg.options.responsive = false;
+  return renderToImage(cfg, w, h);
+}
+
+/** Évaluations d'une classe (ou d'un élève) jusqu'à la fin de la période du bilan. */
+const evalsUntil = (opts, end) => evalsFor(opts).filter((e) => e.date <= end);
 
 const mean2 = (vals) => {
   const v = vals.filter(isNum);
@@ -332,6 +409,44 @@ function studentPage(doc, s, { beh, r, prev, comps, all, ec, en, prevAll, sub, d
       },
     });
     y = doc.lastAutoTable.finalY + 4;
+  }
+
+  {
+    const sc = bacScores(s.id, evalsUntil({ sid: s.id }, r.end));
+    ensure(charts ? 92 : 26);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text(clean(`Notes au bac (estimation au ${dateFR(r.end)})`), 10, y + 2);
+    doc.setFont('helvetica', 'normal');
+    doc.autoTable({
+      startY: y + 4,
+      head: [[...EPREUVES.map((e) => `${e.id} /20`), 'Note globale /20', '% du barème évalué']],
+      body: [[...EPREUVES.map((e) => n20(sc[e.id].note)), n20(sc.total.note), `${Math.round(sc.total.coverage * 100)} %`]],
+      theme: 'grid',
+      styles: { fontSize: 9, halign: 'center', cellPadding: 1.6 },
+      headStyles: { fillColor: [30, 41, 59] },
+      margin: { top: 22 },
+      didParseCell(d) {
+        if (d.section === 'head') {
+          const e = EPREUVES[d.column.index];
+          if (e) d.cell.styles.fillColor = BAC_RGB[e.id];
+          return;
+        }
+        if (d.column.index <= EPREUVES.length) {
+          const v = parseFloat(String(d.cell.raw).replace(',', '.'));
+          colorCell20(d, isNaN(v) ? null : v);
+          d.cell.styles.fontStyle = 'bold';
+        }
+      },
+    });
+    y = doc.lastAutoTable.finalY + 3;
+    if (charts) {
+      const series = weeklySeries({ sid: s.id, until: r.end });
+      if (series.labels.length) {
+        doc.addImage(bacChartImage(series, 1000, 340), 'PNG', 10, y, 190, 64);
+        y += 67;
+      }
+    }
   }
 
   if (charts) {
