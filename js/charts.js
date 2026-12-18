@@ -201,6 +201,63 @@ export function compBarsConfig(labels, ecole, entreprise, { type = 'bar', animat
 }
 
 /** Évolution de la moyenne de classe période par période. */
+/** Évolution des notes de bac /20, un point par semaine. */
+export function bacEvolutionConfig(series, epreuves) {
+  const t = themeColors();
+  return {
+    type: 'line',
+    data: {
+      labels: series.labels,
+      datasets: [
+        ...epreuves.map((e) => ({
+          label: e.id,
+          data: series[e.id],
+          borderColor: e.color,
+          backgroundColor: e.color,
+          borderWidth: 2,
+          pointRadius: 2.5,
+          tension: 0.25,
+          spanGaps: true,
+        })),
+        {
+          label: 'Note globale',
+          data: series.total,
+          borderColor: COLORS.global,
+          backgroundColor: COLORS.global,
+          borderWidth: 4,
+          pointRadius: 3.5,
+          tension: 0.25,
+          spanGaps: true,
+        },
+        {
+          label: '10/20',
+          data: series.labels.map(() => 10),
+          borderColor: t.text,
+          borderDash: [4, 4],
+          borderWidth: 1,
+          pointRadius: 0,
+        },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { color: t.text, maxRotation: 0, autoSkipPadding: 10 }, grid: { color: t.grid } },
+        y: { min: 0, max: 20, ticks: { stepSize: 4, color: t.text }, grid: { color: t.grid } },
+      },
+      plugins: {
+        legend: { labels: { color: t.text, usePointStyle: true, filter: (i) => i.text !== '10/20' } },
+        tooltip: {
+          callbacks: {
+            title: (items) => `Semaine du ${items[0].label}`,
+            label: (i) => (i.dataset.label === '10/20' ? null : `${i.dataset.label} : ${i.parsed.y.toFixed(1).replace('.', ',')}/20`),
+          },
+        },
+      },
+    },
+  };
+}
+
 export function classEvolutionConfig(labels, series) {
   const t = themeColors();
   return {

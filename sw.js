@@ -1,5 +1,5 @@
 // Service worker : fonctionnement hors connexion (cache de l'application).
-const VERSION = 'evalq-v15';
+const VERSION = 'evalq-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const ASSETS = [
   './js/forms-pdf.js',
   './js/forms-views.js',
   './js/rubriques.js',
+  './js/bac.js',
   './eleve.html',
   './confidentialite.html',
   './vendor/chart.umd.min.js',

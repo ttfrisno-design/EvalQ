@@ -20,6 +20,7 @@ import {
   groupScore,
 } from './store.js';
 import { shareOrDownload } from './util.js';
+import { EPREUVES, bacScores, epreuvePoints } from './bac.js';
 
 const dateFR = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR') : '');
 const round = (v) => (isNum(v) ? Math.round(v * 100) / 100 : '');
@@ -135,7 +136,29 @@ export async function exportNotes({ classId, rangeId, type = 'all' }) {
     'Moyennes par compétence',
   );
 
-  // 4. Liste des évaluations
+  // 4. Notes au bac (toutes les évaluations à ce jour)
+  const allEv = evalsFor({ classId });
+  const bacRows = students.map((s) => ({ s, sc: bacScores(s.id, allEv) }));
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheet(
+      [
+        ['Élève', ...EPREUVES.map((e) => `${e.id} /20 (${epreuvePoints(e.id)} pts)`), 'Note globale /20', 'Points obtenus', 'Points évalués', '% du barème évalué'],
+        ...bacRows.map(({ s, sc }) => [
+          `${s.nom} ${s.prenom}`,
+          ...EPREUVES.map((e) => round(sc[e.id].note)),
+          round(sc.total.note),
+          round(sc.total.got),
+          round(sc.total.pts),
+          Math.round(sc.total.coverage * 100),
+        ]),
+      ],
+      [28, 18, 18, 18, 16, 14, 14, 16],
+    ),
+    'Bac',
+  );
+
+  // 5. Liste des évaluations
   XLSX.utils.book_append_sheet(
     wb,
     sheet(

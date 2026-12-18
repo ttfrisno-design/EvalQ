@@ -1853,3 +1853,23 @@ body.student-page {
 .save-state {
   white-space: nowrap;
 }
+
+/* ---------- Notes au bac ---------- */
+.bac-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.bac-tile .cover {
+  width: 100%;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.bac-tile .cover span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.tiny {
+  font-size: 0.72rem;
+}

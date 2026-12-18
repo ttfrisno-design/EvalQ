@@ -56,6 +56,7 @@ import { viewPfmpList, viewPfmpNew, viewPfmp, viewPfmpImport, etabSectionHTML, w
 import { pfmpById } from './pfmp.js';
 import { viewForms, viewFormNew, viewForm, formById } from './forms-views.js';
 import { RUBRIQUES, rubriqueOf, rubriqueById, guessRubrique } from './rubriques.js';
+import { BAC, EPREUVES, bacScores, weeklySeries, epreuvePoints, TOTAL_POINTS } from './bac.js';
 import { esc, $, $$, dateFR, toast, pickFile, shareOrDownload, ICONS, typeBadge } from './util.js';
 import * as charts from './charts.js';
 import { parseStudentFile, applyImport } from './import.js';
@@ -901,6 +902,22 @@ function viewStudents() {
   };
 }
 
+/** Pastille pour une note /20 (couleurs des niveaux, ramenées sur 10). */
+const pill20 = (v, extra = '') =>
+  `<span class="pill lv-${levelOf(isNum(v) ? v / 2 : null)?.key || 'none'} ${extra}">${isNum(v) ? fmt(v) : '–'}</span>`;
+
+/** Bloc « Notes au bac » : tuiles par épreuve + note globale. */
+function bacTilesHTML(sc) {
+  const tile = (title, x, sub) => `<div class="tile bac-tile"><span class="muted small">${title}</span>${pill20(x.note, 'xl')}
+    <span class="muted small">${sub}</span>
+    <div class="cover" title="Part du barème déjà évaluée"><span style="width:${Math.round(x.coverage * 100)}%"></span></div>
+    <span class="muted tiny">${Math.round(x.coverage * 100)} % évalué</span></div>`;
+  return `<div class="tiles bac-tiles">
+    ${EPREUVES.map((e) => tile(`<b style="color:${e.color}">${e.id}</b> ${esc(e.label.split('– ')[1])}`, sc[e.id], `/20 · ${epreuvePoints(e.id)} pts · ${e.duree}`)).join('')}
+    ${tile('<b>Note globale</b>', sc.total, `/20 · ${fmt(sc.total.got, 1)} / ${fmt(sc.total.pts, 1)} pts évalués sur ${TOTAL_POINTS}`)}
+  </div>`;
+}
+
 function legendHTML() {
   return (
     LEVELS.map((l) => `<span class="legend-item"><span class="pill lv-${l.key}">${l.min === 0 ? '<4' : '≥' + l.min}</span>${l.label}</span>`).join('') +
@@ -999,6 +1016,15 @@ function viewStudent(s) {
       <p class="muted small">● École (bleu) · ◆ Entreprise (orange, pointillés) · trait vert : moyenne de chaque période.</p>
     </section>
 
+    <section class="card stack">
+      <h2>Notes au bac (estimation)</h2>
+      <p class="muted small">Calculées avec toutes les évaluations à ce jour (école et entreprise), pondérées selon le barème
+        (points sur 240 : E2 = 60, E31 = 140, E32 = 40). Seules les compétences déjà évaluées comptent.</p>
+      ${bacTilesHTML(bacScores(s.id, mineAll))}
+      <h3>Évolution semaine par semaine</h3>
+      <div class="chart-box"><canvas id="bacChart"></canvas></div>
+    </section>
+
     <section class="card">
       <h2>Profil de compétences – ${esc(r.name)}</h2>
       <div class="chart-box radar"><canvas id="radarChart"></canvas></div>
@@ -1020,6 +1046,7 @@ function viewStudent(s) {
 
   if (ui.chartComp !== 'ALL' && !compById(ui.chartComp)) ui.chartComp = 'ALL';
   $('#compSel').value = ui.chartComp;
+  charts.mount($('#bacChart'), charts.bacEvolutionConfig(weeklySeries({ sid: s.id }), EPREUVES));
   drawStudentEvolution(s);
   charts.mount(
     $('#radarChart'),
@@ -1169,6 +1196,32 @@ function viewBilans() {
     </section>
 
     <section class="card stack">
+      <h2>Notes au bac (estimation) · ${esc(classById(cid)?.name)}</h2>
+      <p class="muted small">Toutes les évaluations à ce jour, pondérées selon le barème (points sur 240). « % » = part du barème déjà évaluée.</p>
+      <div class="table-wrap"><table class="table matrix bac-table">
+        <thead><tr><th class="sticky-col">Élève</th>${EPREUVES.map((e) => `<th style="color:${e.color}">${e.id}<br><span class="muted tiny">${epreuvePoints(e.id)} pts</span></th>`).join('')}
+          <th>Note globale<br><span class="muted tiny">/20</span></th><th>%</th></tr></thead>
+        <tbody>${(() => {
+          const allEv = evalsFor({ classId: cid });
+          const rows = students.map((st) => ({ st, sc: bacScores(st.id, allEv) }));
+          const avg = (k) => mean(rows.map((x) => x.sc[k].note));
+          return (
+            rows
+              .map(
+                ({ st, sc }) => `<tr><th class="sticky-col"><a href="#/eleve/${st.id}">${esc(st.nom)} ${esc(st.prenom)}</a></th>
+                ${EPREUVES.map((e) => `<td class="c">${pill20(sc[e.id].note)}</td>`).join('')}
+                <td class="c">${pill20(sc.total.note, 'big')}</td><td class="c small muted">${Math.round(sc.total.coverage * 100)} %</td></tr>`,
+              )
+              .join('') +
+            `<tr class="total"><th class="sticky-col">Moyenne classe</th>${EPREUVES.map((e) => `<td class="c">${pill20(avg(e.id))}</td>`).join('')}
+              <td class="c">${pill20(avg('total'), 'big')}</td><td></td></tr>`
+          );
+        })()}</tbody></table></div>
+      <h3>Évolution de la classe, semaine par semaine</h3>
+      <div class="chart-box"><canvas id="bacClassChart"></canvas></div>
+    </section>
+
+    <section class="card stack">
       <h2>Évolution de la classe par période</h2>
       <select id="classCompSel" class="select">
         <option value="ALL">Moyenne des compétences techniques</option>
@@ -1179,6 +1232,7 @@ function viewBilans() {
     </section>`;
 
   drawClassEvolution(cid);
+  charts.mount($('#bacClassChart'), charts.bacEvolutionConfig(weeklySeries({ classId: cid }), EPREUVES));
 
   view.onchange = (e) => {
     if (e.target.id === 'rangeSel') {
